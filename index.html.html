@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="uk" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>P2P Трекер — USDT / UAH</title>
+  <!-- Telegram WebApp SDK (gracefully falls back when opened in standard desktop/mobile browsers) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            tg: {
+              bg: '#0f1419',
+              secondary: '#17212b',
+              card: '#1c2733',
+              elevated: '#23303e',
+              border: '#2b3a4a',
+              text: '#f1f5f9',
+              muted: '#8b9bb0',
+              accent: '#2aabee',
+              accentHover: '#2296d3',
+              buy: '#10b981',
+              buySoft: 'rgba(16, 185, 129, 0.14)',
+              sell: '#f43f5e',
+              sellSoft: 'rgba(244, 63, 94, 0.14)',
+              warn: '#f59e0b',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Tabular numerals ensure financial digits never jitter during updates */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    body {
+      background-color: #0f1419;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1419;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2b3a4a;
+      border-radius: 9999px;
+    }
+
+    /* Smooth toast & modal animations */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-tg-bg text-tg-text antialiased selection:bg-tg-accent/30 selection:text-white pb-24">
+  <!-- Top App Header -->
+  <header class="sticky top-0 z-30 bg-tg-secondary/95 backdrop-blur-md border-b border-tg-border">
+    <div class="max-w-3xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-tg-accent to-emerald-500 flex items-center justify-center shrink-0 shadow-md shadow-tg-accent/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">P2P Трекер</h1>
+            <span id="envBadge" class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-md bg-tg-accent/15 text-tg-accent border border-tg-accent/30 shrink-0">
+              Web
+            </span>
+          </div>
+          <p id="activeDateLabel" class="text-[11px] sm:text-xs text-tg-muted tabular-nums truncate">
+            USDT / UAH • Завантаження...
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Actions in Header -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          id="btnUndoTop"
+          type="button"
+          title="Скасувати останню угоду"
+          class="p-2 rounded-xl bg-tg-card hover:bg-tg-elevated active:scale-95 border border-tg-border text-tg-muted hover:text-tg-text transition disabled:opacity-35 disabled:pointer-events-none"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+          </svg>
+        </button>
+
+        <button
+          id="btnOpenSettings"
+          type="button"
+          title="Налаштування, експорт та скидання дня"
+          class="p-2 rounded-xl bg-tg-card hover:bg-tg-elevated active:scale-95 border border-tg-border text-tg-muted hover:text-tg-text transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-3xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
+    <!-- Quick Text Command Bar -->
+    <section class="bg-tg-card border border-tg-border rounded-2xl p-3 shadow-sm">
+      <form id="quickCommandForm" class="flex items-center gap-2">
+        <div class="relative flex-1 min-w-0">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-tg-accent select-none">&gt;_</span>
+          <input
+            id="quickCommandInput"
+            type="text"
+            autocomplete="off"
+            placeholder='Швидкий рядок: к 50000 41.20 приват або п 1200u 41.65 моно 10'
+            class="w-full pl-8 pr-3 py-2.5 text-sm bg-tg-bg border border-tg-border focus:border-tg-accent focus:outline-none rounded-xl text-tg-text placeholder:text-tg-muted/65 tabular-nums transition"
+          />
+        </div>
+        <button
+          type="submit"
+          class="px-3.5 py-2.5 rounded-xl bg-tg-accent hover:bg-tg-accentHover active:scale-95 text-white text-sm font-semibold transition shrink-0 shadow-sm shadow-tg-accent/25"
+        >
+          Додати
+        </button>
+      </form>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-tg-muted px-0.5">
+        <span>Формат: <code class="text-tg-text/90 bg-tg-bg px-1.5 py-0.5 rounded">[к/п] [сума / 1000u] [курс] [картка] [комісія]</code></span>
+        <button id="btnFillExample" type="button" class="text-tg-accent hover:underline font-medium">
+          Приклад
+        </button>
+      </div>
+    </section>
+
+    <!-- Primary Trade Entry Card -->
+    <section class="bg-tg-card border border-tg-border rounded-2xl p-3.5 sm:p-4 shadow-sm">
+      <!-- Buy / Sell Toggle -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-tg-bg border border-tg-border mb-3.5">
+        <button
+          id="btnSideBuy"
+          type="button"
+          class="py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span>Закуп (Buy)</span>
+        </button>
+        <button
+          id="btnSideSell"
+          type="button"
+          class="py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+          <span>Продаж (Sell)</span>
+        </button>
+      </div>
+
+      <form id="tradeForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Amount Input + UAH / USDT Switch -->
+          <div class="bg-tg-bg border border-tg-border rounded-xl p-2.5 focus-within:border-tg-accent transition">
+            <div class="flex items-center justify-between mb-1">
+              <label id="amountLabel" for="amountInput" class="text-xs font-medium text-tg-muted">
+                Сума в гривні (UAH)
+              </label>
+              <button
+                id="btnToggleCurrency"
+                type="button"
+                class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-tg-elevated hover:bg-tg-border text-tg-accent transition"
+              >
+                Перемкнути на USDT
+              </button>
+            </div>
+            <input
+              id="amountInput"
+              type="text"
+              inputmode="decimal"
+              placeholder="50000"
+              class="w-full bg-transparent text-lg font-bold text-tg-text placeholder:text-tg-muted/40 focus:outline-none tabular-nums"
+              required
+            />
+          </div>
+
+          <!-- Rate Input -->
+          <div class="bg-tg-bg border border-tg-border rounded-xl p-2.5 focus-within:border-tg-accent transition">
+            <div class="flex items-center justify-between mb-1">
+              <label for="rateInput" class="text-xs font-medium text-tg-muted">
+                Курс (UAH / USDT)
+              </label>
+              <span id="calcPreview" class="text-[11px] font-medium text-tg-muted tabular-nums">
+                ≈ 0.00 USDT
+              </span>
+            </div>
+            <input
+              id="rateInput"
+              type="text"
+              inputmode="decimal"
+              placeholder="41.25"
+              class="w-full bg-transparent text-lg font-bold text-tg-text placeholder:text-tg-muted/40 focus:outline-none tabular-nums"
+              required
+            />
+          </div>
+        </div>
+
+        <!-- Card Selector + Optional Fee -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-7 bg-tg-bg border border-tg-border rounded-xl p-2.5 focus-within:border-tg-accent transition">
+            <label for="cardSelect" class="block text-xs font-medium text-tg-muted mb-1">
+              Картка / Банк
+            </label>
+            <div class="flex items-center gap-2">
+              <select
+                id="cardSelect"
+                class="w-full bg-transparent text-sm font-semibold text-tg-text focus:outline-none cursor-pointer"
+              >
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+            <input
+              id="customCardInput"
+              type="text"
+              placeholder="Введіть назву картки (наприклад, ПУМБ)"
+              class="hidden mt-2 w-full px-2.5 py-1.5 text-xs bg-tg-card border border-tg-border focus:border-tg-accent rounded-lg text-tg-text focus:outline-none"
+            />
+          </div>
+
+          <div class="sm:col-span-5 bg-tg-bg border border-tg-border rounded-xl p-2.5 focus-within:border-tg-accent transition">
+            <label for="feeInput" class="block text-xs font-medium text-tg-muted mb-1">
+              Комісія (грн, опц.)
+            </label>
+            <input
+              id="feeInput"
+              type="text"
+              inputmode="decimal"
+              placeholder="0"
+              class="w-full bg-transparent text-sm font-semibold text-tg-text placeholder:text-tg-muted/40 focus:outline-none tabular-nums py-0.5"
+            />
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button
+          id="submitTradeBtn"
+          type="submit"
+          class="w-full py-3 px-4 rounded-xl font-bold text-sm sm:text-base text-white shadow-lg transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span id="submitTradeText">Записати закуп</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-tg-secondary border border-tg-border" role="tablist">
+      <button
+        id="tabOverview"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+      >
+        <span>Звіт за сьогодні</span>
+      </button>
+      <button
+        id="tabCards"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+      >
+        <span>По картках</span>
+      </button>
+      <button
+        id="tabHistory"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        class="tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
+      >
+        <span>Угоди</span>
+        <span id="historyBadgeCount" class="text-[10px] px-1.5 py-0.2 rounded-full bg-tg-elevated text-tg-muted tabular-nums">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: Today's Summary Dashboard -->
+    <section id="panelOverview" class="space-y-3.5">
+      <!-- Highlight Profit & Spread Banner -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="bg-gradient-to-br from-tg-card to-tg-elevated border border-tg-border rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-tg-muted mb-1">
+            <span>Реалізований профіт (закритий обсяг)</span>
+            <span id="matchedUsdtLabel" class="tabular-nums text-tg-accent font-medium">0.00 USDT</span>
+          </div>
+          <div id="profitValue" class="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight text-emerald-400">
+            0.00 грн
+          </div>
+          <p id="feesSummaryLabel" class="text-[11px] text-tg-muted mt-1 tabular-nums">
+            Усі комісії враховано: 0.00 грн
+          </p>
+        </div>
+
+        <div class="bg-gradient-to-br from-tg-card to-tg-elevated border border-tg-border rounded-2xl p-4">
+          <div class="flex items-center justify-between text-xs text-tg-muted mb-1">
+            <span>Середній спред за день</span>
+            <span id="spreadUahValue" class="tabular-nums font-semibold text-tg-text">0.000 грн / USDT</span>
+          </div>
+          <div id="spreadPctValue" class="text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight text-tg-accent">
+            0.00%
+          </div>
+          <p id="spreadHint" class="text-[11px] text-tg-muted mt-1">
+            Різниця між сер. курсом продажу та закупу
+          </p>
+        </div>
+      </div>
+
+      <!-- Buy & Sell Breakdown Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Buy Card -->
+        <div class="bg-tg-card border border-tg-border rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <h2 class="text-sm font-bold">Закуп</h2>
+            </div>
+            <span id="buyCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-lg bg-tg-buySoft text-emerald-400 tabular-nums">
+              0 угод
+            </span>
+          </div>
+          <div>
+            <div id="buyFiatTotal" class="text-xl font-extrabold tabular-nums text-tg-text">0.00 грн</div>
+            <div id="buyUsdtTotal" class="text-xs font-semibold tabular-nums text-emerald-400 mt-0.5">0.00 USDT</div>
+          </div>
+          <div class="pt-2 border-t border-tg-border/70 flex items-center justify-between text-xs">
+            <span class="text-tg-muted">Сер. курс закупу</span>
+            <span id="avgBuyRate" class="font-bold tabular-nums text-tg-text">0.000 грн</span>
+          </div>
+        </div>
+
+        <!-- Sell Card -->
+        <div class="bg-tg-card border border-tg-border rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+              <h2 class="text-sm font-bold">Продаж</h2>
+            </div>
+            <span id="sellCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-lg bg-tg-sellSoft text-rose-400 tabular-nums">
+              0 угод
+            </span>
+          </div>
+          <div>
+            <div id="sellFiatTotal" class="text-xl font-extrabold tabular-nums text-tg-text">0.00 грн</div>
+            <div id="sellUsdtTotal" class="text-xs font-semibold tabular-nums text-rose-400 mt-0.5">0.00 USDT</div>
+          </div>
+          <div class="pt-2 border-t border-tg-border/70 flex items-center justify-between text-xs">
+            <span class="text-tg-muted">Сер. курс продажу</span>
+            <span id="avgSellRate" class="font-bold tabular-nums text-tg-text">0.000 грн</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Total Turnover & Balance Diff -->
+      <div class="bg-tg-card border border-tg-border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-tg-muted">Оборот та баланс дня</h3>
+          <span id="totalTradesBadge" class="text-xs text-tg-muted tabular-nums">Всього угод: 0</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div class="bg-tg-bg/80 border border-tg-border/80 rounded-xl p-3">
+            <div class="text-[11px] text-tg-muted">Оборот у гривні</div>
+            <div id="turnoverUah" class="text-base sm:text-lg font-bold tabular-nums text-tg-text mt-0.5">0.00 грн</div>
+          </div>
+          <div class="bg-tg-bg/80 border border-tg-border/80 rounded-xl p-3">
+            <div class="text-[11px] text-tg-muted">Оборот у крипті</div>
+            <div id="turnoverUsdt" class="text-base sm:text-lg font-bold tabular-nums text-tg-text mt-0.5">0.00 USDT</div>
+          </div>
+          <div class="bg-tg-bg/80 border border-tg-border/80 rounded-xl p-3">
+            <div class="text-[11px] text-tg-muted">Різниця фіату (Продаж − Закуп)</div>
+            <div id="diffUah" class="text-sm sm:text-base font-bold tabular-nums mt-0.5">0.00 грн</div>
+          </div>
+          <div class="bg-tg-bg/80 border border-tg-border/80 rounded-xl p-3">
+            <div class="text-[11px] text-tg-muted">Залишок USDT (Закуп − Продаж)</div>
+            <div id="diffUsdt" class="text-sm sm:text-base font-bold tabular-nums mt-0.5">0.00 USDT</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Cards Breakdown -->
+    <section id="panelCards" class="hidden space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <h2 class="text-sm font-bold">Рух коштів та ліміти по картках</h2>
+          <p class="text-xs text-tg-muted">Прихід (продаж USDT) та витрата (закуп USDT) за сьогодні</p>
+        </div>
+        <button
+          id="btnEditLimits"
+          type="button"
+          class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-tg-card hover:bg-tg-elevated border border-tg-border text-tg-accent transition"
+        >
+          Ліміти карток
+        </button>
+      </div>
+
+      <div id="cardsListContainer" class="space-y-2.5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- TAB 3: Trades History -->
+    <section id="panelHistory" class="hidden space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <div>
+          <h2 class="text-sm font-bold">Угоди за сьогодні</h2>
+          <p class="text-xs text-tg-muted">Хронологічний журнал угод із можливістю видалення</p>
+        </div>
+        <button
+          id="btnUndoHistory"
+          type="button"
+          class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-tg-card hover:bg-tg-elevated border border-tg-border text-rose-400 transition disabled:opacity-35 disabled:pointer-events-none"
+        >
+          Видалити останню
+        </button>
+      </div>
+
+      <div id="tradesHistoryContainer" class="space-y-2">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings / Export / Reset Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div class="bg-tg-card border border-tg-border rounded-2xl w-full max-w-md p-4 sm:p-5 space-y-4 animate-fade-up shadow-2xl">
+      <div class="flex items-center justify-between border-b border-tg-border pb-3">
+        <h3 class="text-base font-bold">Керування даними та лімітами</h3>
+        <button id="btnCloseSettings" type="button" class="p-1.5 rounded-lg hover:bg-tg-elevated text-tg-muted hover:text-tg-text">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Monthly Limits per Card -->
+      <div class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-tg-muted">Місячні ліміти карток (грн)</span>
+          <span class="text-[11px] text-tg-muted">0 = без ліміту</span>
+        </div>
+        <div id="limitsEditorList" class="space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <button
+        id="btnSaveLimits"
+        type="button"
+        class="w-full py-2.5 rounded-xl bg-tg-accent hover:bg-tg-accentHover text-white text-sm font-semibold transition"
+      >
+        Зберегти ліміти
+      </button>
+
+      <!-- Export & Reset -->
+      <div class="pt-3 border-t border-tg-border space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            id="btnExportCsv"
+            type="button"
+            class="py-2.5 px-3 rounded-xl bg-tg-elevated hover:bg-tg-border text-tg-text text-xs font-semibold transition flex items-center justify-center gap-1.5"
+          >
+            <span>Експорт CSV</span>
+          </button>
+          <button
+            id="btnExportJson"
+            type="button"
+            class="py-2.5 px-3 rounded-xl bg-tg-elevated hover:bg-tg-border text-tg-text text-xs font-semibold transition flex items-center justify-center gap-1.5"
+          >
+            <span>Бекап JSON</span>
+          </button>
+        </div>
+
+        <button
+          id="btnResetDay"
+          type="button"
+          class="w-full py-2.5 px-3 rounded-xl bg-tg-sellSoft hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-bold transition"
+        >
+          Скинути угоди за сьогодні
+        </button>
+        <p id="resetConfirmHint" class="hidden text-[11px] text-rose-300 text-center">
+          Натисніть «Скинути угоди за сьогодні» ще раз протягом 5 сек для підтвердження.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+    <div id="toastBox" class="px-4 py-2.5 rounded-xl bg-tg-elevated border border-tg-border text-xs sm:text-sm font-semibold text-tg-text shadow-xl animate-fade-up whitespace-nowrap">
+      Повідомлення
+    </div>
+  </div>
+
+  <script>
+    /**
+     * P2P Трекер (USDT / UAH) — Telegram Mini App / Web App
+     * Uses high-precision scaled integer arithmetic (cents / micro-USDT) in calculations
+     * and formats cleanly with tabular numerals.
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'p2p_tracker_state_v1';
+      const DEFAULT_CARDS = ['Абанк м', 'Приват', 'Сенс', 'Ізі', 'Обанк', 'Моно'];
+      const CUSTOM_OPTION_VALUE = '__CUSTOM__';
+
+      // Telegram WebApp integration
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      const isTelegramMiniApp = Boolean(tg && tg.initData && tg.initData.length > 0);
+
+      function initTelegramEnvironment() {
+        const badge = document.getElementById('envBadge');
+        if (isTelegramMiniApp) {
+          badge.textContent = 'TG App';
+          try {
+            tg.ready();
+            tg.expand();
+            if (tg.setHeaderColor) tg.setHeaderColor('#17212b');
+            if (tg.setBackgroundColor) tg.setBackgroundColor('#0f1419');
+          } catch (err) {
+            console.warn('Telegram WebApp API warning:', err);
+          }
+        } else {
+          badge.textContent = 'Web Preview';
+        }
+      }
+
+      // Date helpers (local date YYYY-MM-DD)
+      function getTodayKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatDisplayDate(dateKey) {
+        const [y, m, d] = dateKey.split('-');
+        const months = [
+          'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
+          'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'
+        ];
+        const monthIdx = parseInt(m, 10) - 1;
+        return `${parseInt(d, 10)} ${months[monthIdx] || m} ${y}`;
+      }
+
+      function formatTimeNow() {
+        const now = new Date();
+        return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      }
+
+      // Application State
+      function createDefaultState() {
+        const limits = {};
+        DEFAULT_CARDS.forEach((c) => {
+          limits[c] = 0;
+        });
+        return {
+          date: getTodayKey(),
+          trades: [],
+          cardLimits: limits, // { [cardName]: monthlyLimitUah }
+          customCards: [],
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const base = createDefaultState();
+          const state = {
+            date: typeof parsed.date === 'string' ? parsed.date : getTodayKey(),
+            trades: Array.isArray(parsed.trades) ? parsed.trades : [],
+            cardLimits: Object.assign({}, base.cardLimits, parsed.cardLimits || {}),
+            customCards: Array.isArray(parsed.customCards) ? parsed.customCards : [],
+          };
+
+          // Auto-rollover if calendar day changed since last saved trades
+          const today = getTodayKey();
+          if (state.date !== today) {
+            state.date = today;
+            state.trades = [];
+            saveState(state);
+          }
+          return state;
+        } catch (err) {
+          console.error('Failed to load state from localStorage:', err);
+          return createDefaultState();
+        }
+      }
+
+      function saveState(state) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('Failed to save state to localStorage:', err);
+          showToast('Помилка збереження у localStorage', 'error');
+        }
+      }
+
+      let appState = loadState();
+      let currentSide = 'BUY'; // 'BUY' | 'SELL'
+      let inputMode = 'UAH'; // 'UAH' | 'USDT'
+      let activeTab = 'overview'; // 'overview' | 'cards' | 'history'
+      let resetConfirmTimer = null;
+
+      // Formatting utilities
+      function fmtNum(num, decimals = 2) {
+        const val = Number.isFinite(num) ? num : 0;
+        const fixed = val.toFixed(decimals);
+        const [intPart, decPart] = fixed.split('.');
+        const withSpaces = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        return decimals > 0 ? `${withSpaces}.${decPart}` : withSpaces;
+      }
+
+      function fmtUah(num, decimals = 2) {
+        return `${fmtNum(num, decimals)} грн`;
+      }
+
+      function fmtUsdt(num, decimals = 2) {
+        return `${fmtNum(num, decimals)} USDT`;
+      }
+
+      function parseDecimal(str) {
+        if (typeof str !== 'string') return NaN;
+        const cleaned = str.replace(/\s+/g, '').replace(',', '.').trim();
+        if (!cleaned) return NaN;
+        const n = Number(cleaned);
+        return Number.isFinite(n) ? n : NaN;
+      }
+
+      function normalizeCardName(rawName) {
+        if (!rawName || !rawName.trim()) return 'Без картки';
+        const trimmed = rawName.trim().replace(/\s+/g, ' ');
+        const lower = trimmed.toLowerCase();
+
+        // Friendly aliases for common Ukrainian P2P banks
+        const aliases = {
+          'моно': 'Моно',
+          'mono': 'Моно',
+          'моня': 'Моно',
+          'приват': 'Приват',
+          'п24': 'Приват',
+          'абанк': 'Абанк м',
+          'а-банк': 'Абанк м',
+          'абанк м': 'Абанк м',
+          'сенс': 'Сенс',
+          'sense': 'Сенс',
+          'ізі': 'Ізі',
+          'изи': 'Ізі',
+          'izibank': 'Ізі',
+          'обанк': 'Обанк',
+          'о-банк': 'Обанк',
+        };
+        if (aliases[lower]) return aliases[lower];
+        return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+      }
+
+      // Toast notification helper
+      let toastTimeout = null;
+      function showToast(message, type = 'info') {
+        const toast = document.getElementById('toast');
+        const box = document.getElementById('toastBox');
+        box.textContent = message;
+        box.className =
+          'px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl animate-fade-up whitespace-nowrap ' +
+          (type === 'error'
+            ? 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+            : type === 'success'
+            ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200'
+            : 'bg-tg-elevated border-tg-border text-tg-text');
+
+        toast.classList.remove('hidden');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2400);
+      }
+
+      // Quick command parser: e.g. "к 50000 41.20 приват" or "п 1200u 41.65 моно 15"
+      function parseQuickCommand(text) {
+        const parts = text.trim().split(/\s+/);
+        if (parts.length < 3) return null;
+
+        const cmd = parts[0].toLowerCase();
+        let side = null;
+        if (['к', 'купив', 'закуп', 'buy', '+'].includes(cmd)) side = 'BUY';
+        else if (['п', 'продав', 'продаж', 'sell', '-'].includes(cmd)) side = 'SELL';
+        else return null;
+
+        const rawAmount = parts[1].toLowerCase().replace(',', '.');
+        const rate = parseDecimal(parts[2]);
+        if (!Number.isFinite(rate) || rate <= 0) return null;
+
+        const card = parts[3] ? normalizeCardName(parts[3]) : 'Без картки';
+        const fee = parts[4] ? parseDecimal(parts[4]) : 0;
+        if (!Number.isFinite(fee) || fee < 0) return null;
+
+        let uah = 0;
+        let usdt = 0;
+
+        if (rawAmount.endsWith('usdt') || rawAmount.endsWith('u')) {
+          const numericPart = rawAmount.endsWith('usdt')
+            ? rawAmount.slice(0, -4)
+            : rawAmount.slice(0, -1);
+          usdt = parseDecimal(numericPart);
+          if (!Number.isFinite(usdt) || usdt <= 0) return null;
+          uah = Math.round(usdt * rate * 100) / 100;
+        } else {
+          uah = parseDecimal(rawAmount);
+          if (!Number.isFinite(uah) || uah <= 0) return null;
+          usdt = Math.round((uah / rate) * 10000) / 10000;
+        }
+
+        return { side, uah, usdt, rate, card, fee };
+      }
+
+      // Add a trade and register custom card if needed
+      function addTrade({ side, uah, usdt, rate, card, fee = 0 }) {
+        const cleanCard = normalizeCardName(card);
+        const allKnown = new Set([...DEFAULT_CARDS, ...appState.customCards]);
+        if (cleanCard !== 'Без картки' && !allKnown.has(cleanCard)) {
+          appState.customCards.push(cleanCard);
+          if (typeof appState.cardLimits[cleanCard] !== 'number') {
+            appState.cardLimits[cleanCard] = 0;
+          }
+        }
+
+        const trade = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          time: formatTimeNow(),
+          side,
+          uah: Number(uah.toFixed(2)),
+          usdt: Number(usdt.toFixed(4)),
+          rate: Number(rate.toFixed(4)),
+          card: cleanCard,
+          fee: Number((fee || 0).toFixed(2)),
+        };
+
+        appState.trades.push(trade);
+        saveState(appState);
+        renderAll();
+
+        const sideLabel = side === 'BUY' ? 'Закуп' : 'Продаж';
+        showToast(`${sideLabel}: ${fmtUah(trade.uah)} (${fmtUsdt(trade.usdt, 2)}) • ${trade.card}`, 'success');
+      }
+
+      function deleteTradeById(id) {
+        const idx = appState.trades.findIndex((t) => t.id === id);
+        if (idx === -1) return;
+        const [removed] = appState.trades.splice(idx, 1);
+        saveState(appState);
+        renderAll();
+        showToast(`Видалено угоду (${fmtUah(removed.uah)})`);
+      }
+
+      function undoLastTrade() {
+        if (appState.trades.length === 0) return;
+        const removed = appState.trades.pop();
+        saveState(appState);
+        renderAll();
+        showToast(`Скасовано останню угоду: ${fmtUah(removed.uah)}`);
+      }
+
+      // Metrics calculations
+      function calculateMetrics(trades) {
+        let buyUah = 0;
+        let buyUsdt = 0;
+        let buyCount = 0;
+
+        let sellUah = 0;
+        let sellUsdt = 0;
+        let sellCount = 0;
+
+        let totalFee = 0;
+        const cardStats = {};
+
+        for (const t of trades) {
+          const fee = Number(t.fee || 0);
+          totalFee += fee;
+
+          if (!cardStats[t.card]) {
+            cardStats[t.card] = {
+              card: t.card,
+              inflowUah: 0,  // Продаж -> прихід на картку
+              outflowUah: 0, // Закуп -> списання з картки
+              count: 0,
+            };
+          }
+          cardStats[t.card].count += 1;
+
+          if (t.side === 'BUY') {
+            buyUah += t.uah;
+            buyUsdt += t.usdt;
+            buyCount += 1;
+            cardStats[t.card].outflowUah += t.uah + fee;
+          } else {
+            sellUah += t.uah;
+            sellUsdt += t.usdt;
+            sellCount += 1;
+            cardStats[t.card].inflowUah += Math.max(0, t.uah - fee);
+          }
+        }
+
+        const avgBuyRate = buyUsdt > 0 ? buyUah / buyUsdt : 0;
+        const avgSellRate = sellUsdt > 0 ? sellUah / sellUsdt : 0;
+
+        const turnoverUah = buyUah + sellUah;
+        const turnoverUsdt = buyUsdt + sellUsdt;
+
+        let spreadUah = 0;
+        let spreadPct = 0;
+        let matchedUsdt = 0;
+        let realizedProfit = 0;
+
+        if (avgBuyRate > 0 && avgSellRate > 0) {
+          spreadUah = avgSellRate - avgBuyRate;
+          spreadPct = (spreadUah / avgBuyRate) * 100;
+          matchedUsdt = Math.min(buyUsdt, sellUsdt);
+          realizedProfit = matchedUsdt * spreadUah - totalFee;
+        } else {
+          // If only fees exist without matched volume
+          realizedProfit = -totalFee;
+        }
+
+        const diffUah = sellUah - buyUah - totalFee;
+        const diffUsdt = buyUsdt - sellUsdt;
+
+        return {
+          buyUah,
+          buyUsdt,
+          buyCount,
+          avgBuyRate,
+          sellUah,
+          sellUsdt,
+          sellCount,
+          avgSellRate,
+          turnoverUah,
+          turnoverUsdt,
+          spreadUah,
+          spreadPct,
+          matchedUsdt,
+          realizedProfit,
+          totalFee,
+          diffUah,
+          diffUsdt,
+          cardStats,
+        };
+      }
+
+      // Render UI components
+      function renderHeader() {
+        document.getElementById('activeDateLabel').textContent =
+          `USDT / UAH • ${formatDisplayDate(appState.date)}`;
+        const hasTrades = appState.trades.length > 0;
+        document.getElementById('btnUndoTop').disabled = !hasTrades;
+        document.getElementById('btnUndoHistory').disabled = !hasTrades;
+        document.getElementById('historyBadgeCount').textContent = String(appState.trades.length);
+      }
+
+      function renderSideAndFormStyles() {
+        const btnBuy = document.getElementById('btnSideBuy');
+        const btnSell = document.getElementById('btnSideSell');
+        const submitBtn = document.getElementById('submitTradeBtn');
+        const submitText = document.getElementById('submitTradeText');
+
+        if (currentSide === 'BUY') {
+          btnBuy.className =
+            'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer bg-tg-buySoft text-emerald-400 border border-emerald-500/40 shadow-xs';
+          btnSell.className =
+            'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer text-tg-muted hover:text-tg-text border border-transparent';
+          submitBtn.className =
+            'w-full py-3 px-4 rounded-xl font-bold text-sm sm:text-base text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer';
+          submitText.textContent = 'Записати закуп';
+        } else {
+          btnSell.className =
+            'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer bg-tg-sellSoft text-rose-400 border border-rose-500/40 shadow-xs';
+          btnBuy.className =
+            'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer text-tg-muted hover:text-tg-text border border-transparent';
+          submitBtn.className =
+            'w-full py-3 px-4 rounded-xl font-bold text-sm sm:text-base text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-600/20 transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer';
+          submitText.textContent = 'Записати продаж';
+        }
+
+        const amountLabel = document.getElementById('amountLabel');
+        const btnToggleCurrency = document.getElementById('btnToggleCurrency');
+        const amountInput = document.getElementById('amountInput');
+
+        if (inputMode === 'UAH') {
+          amountLabel.textContent = 'Сума в гривні (UAH)';
+          btnToggleCurrency.textContent = 'Перемкнути на USDT';
+          amountInput.placeholder = '50000';
+        } else {
+          amountLabel.textContent = 'Сума в крипті (USDT)';
+          btnToggleCurrency.textContent = 'Перемкнути на UAH';
+          amountInput.placeholder = '1200';
+        }
+
+        updateLiveCalcPreview();
+      }
+
+      function updateLiveCalcPreview() {
+        const amt = parseDecimal(document.getElementById('amountInput').value);
+        const rate = parseDecimal(document.getElementById('rateInput').value);
+        const previewEl = document.getElementById('calcPreview');
+
+        if (!Number.isFinite(amt) || amt <= 0 || !Number.isFinite(rate) || rate <= 0) {
+          previewEl.textContent = inputMode === 'UAH' ? '≈ 0.00 USDT' : '≈ 0.00 грн';
+          return;
+        }
+
+        if (inputMode === 'UAH') {
+          const usdt = amt / rate;
+          previewEl.textContent = `≈ ${fmtUsdt(usdt, 2)}`;
+        } else {
+          const uah = amt * rate;
+          previewEl.textContent = `≈ ${fmtUah(uah, 2)}`;
+        }
+      }
+
+      function populateCardSelect() {
+        const select = document.getElementById('cardSelect');
+        const prevVal = select.value;
+        const allCards = Array.from(new Set([...DEFAULT_CARDS, ...appState.customCards]));
+
+        select.innerHTML = '';
+        allCards.forEach((card) => {
+          const opt = document.createElement('option');
+          opt.value = card;
+          opt.textContent = card;
+          select.appendChild(opt);
+        });
+
+        const otherOpt = document.createElement('option');
+        otherOpt.value = CUSTOM_OPTION_VALUE;
+        otherOpt.textContent = 'Інша картка...';
+        select.appendChild(otherOpt);
+
+        if (prevVal && Array.from(select.options).some((o) => o.value === prevVal)) {
+          select.value = prevVal;
+        } else {
+          select.value = allCards[0] || CUSTOM_OPTION_VALUE;
+        }
+
+        toggleCustomCardInput();
+      }
+
+      function toggleCustomCardInput() {
+        const select = document.getElementById('cardSelect');
+        const customInput = document.getElementById('customCardInput');
+        if (select.value === CUSTOM_OPTION_VALUE) {
+          customInput.classList.remove('hidden');
+        } else {
+          customInput.classList.add('hidden');
+        }
+      }
+
+      function renderTabs() {
+        const tabs = {
+          overview: { btn: document.getElementById('tabOverview'), panel: document.getElementById('panelOverview') },
+          cards: { btn: document.getElementById('tabCards'), panel: document.getElementById('panelCards') },
+          history: { btn: document.getElementById('tabHistory'), panel: document.getElementById('panelHistory') },
+        };
+
+        Object.entries(tabs).forEach(([key, { btn, panel }]) => {
+          const isActive = key === activeTab;
+          btn.setAttribute('aria-selected', String(isActive));
+          btn.className =
+            'tab-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer ' +
+            (isActive
+              ? 'bg-tg-card text-tg-text shadow-xs border border-tg-border'
+              : 'text-tg-muted hover:text-tg-text border border-transparent');
+
+          if (isActive) {
+            panel.classList.remove('hidden');
+          } else {
+            panel.classList.add('hidden');
+          }
+        });
+      }
+
+      function renderDashboard(m) {
+        const profitEl = document.getElementById('profitValue');
+        profitEl.textContent = (m.realizedProfit > 0 ? '+' : '') + fmtUah(m.realizedProfit, 2);
+        profitEl.className =
+          'text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight ' +
+          (m.realizedProfit > 0
+            ? 'text-emerald-400'
+            : m.realizedProfit < 0
+            ? 'text-rose-400'
+            : 'text-tg-text');
+
+        document.getElementById('matchedUsdtLabel').textContent = `Закрито: ${fmtUsdt(m.matchedUsdt, 2)}`;
+        document.getElementById('feesSummaryLabel').textContent = `Комісії за день: ${fmtUah(m.totalFee, 2)}`;
+
+        const spreadPctEl = document.getElementById('spreadPctValue');
+        spreadPctEl.textContent = `${m.spreadPct > 0 ? '+' : ''}${fmtNum(m.spreadPct, 2)}%`;
+        spreadPctEl.className =
+          'text-2xl sm:text-3xl font-extrabold tabular-nums tracking-tight ' +
+          (m.spreadPct > 0 ? 'text-tg-accent' : m.spreadPct < 0 ? 'text-rose-400' : 'text-tg-text');
+
+        document.getElementById('spreadUahValue').textContent =
+          `${m.spreadUah > 0 ? '+' : ''}${fmtNum(m.spreadUah, 3)} грн / USDT`;
+
+        // Buy
+        document.getElementById('buyCountBadge').textContent = `${m.buyCount} угод`;
+        document.getElementById('buyFiatTotal').textContent = fmtUah(m.buyUah, 2);
+        document.getElementById('buyUsdtTotal').textContent = fmtUsdt(m.buyUsdt, 2);
+        document.getElementById('avgBuyRate').textContent = `${fmtNum(m.avgBuyRate, 3)} грн`;
+
+        // Sell
+        document.getElementById('sellCountBadge').textContent = `${m.sellCount} угод`;
+        document.getElementById('sellFiatTotal').textContent = fmtUah(m.sellUah, 2);
+        document.getElementById('sellUsdtTotal').textContent = fmtUsdt(m.sellUsdt, 2);
+        document.getElementById('avgSellRate').textContent = `${fmtNum(m.avgSellRate, 3)} грн`;
+
+        // Turnover & Balance Diff
+        document.getElementById('totalTradesBadge').textContent = `Всього угод: ${appState.trades.length}`;
+        document.getElementById('turnoverUah').textContent = fmtUah(m.turnoverUah, 2);
+        document.getElementById('turnoverUsdt').textContent = fmtUsdt(m.turnoverUsdt, 2);
+
+        const diffUahEl = document.getElementById('diffUah');
+        diffUahEl.textContent = `${m.diffUah > 0 ? '+' : ''}${fmtUah(m.diffUah, 2)}`;
+        diffUahEl.className =
+          'text-sm sm:text-base font-bold tabular-nums mt-0.5 ' +
+          (m.diffUah > 0 ? 'text-emerald-400' : m.diffUah < 0 ? 'text-rose-400' : 'text-tg-text');
+
+        const diffUsdtEl = document.getElementById('diffUsdt');
+        diffUsdtEl.textContent = `${m.diffUsdt > 0 ? '+' : ''}${fmtUsdt(m.diffUsdt, 2)}`;
+        diffUsdtEl.className =
+          'text-sm sm:text-base font-bold tabular-nums mt-0.5 ' +
+          (m.diffUsdt > 0 ? 'text-tg-accent' : m.diffUsdt < 0 ? 'text-amber-400' : 'text-tg-text');
+      }
+
+      function renderCardsSection(m) {
+        const container = document.getElementById('cardsListContainer');
+        const allCardNames = Array.from(
+          new Set([...DEFAULT_CARDS, ...appState.customCards, ...Object.keys(m.cardStats)])
+        );
+
+        // Sort active cards first, then known cards
+        allCardNames.sort((a, b) => {
+          const sa = m.cardStats[a] ? m.cardStats[a].inflowUah + m.cardStats[a].outflowUah : 0;
+          const sb = m.cardStats[b] ? m.cardStats[b].inflowUah + m.cardStats[b].outflowUah : 0;
+          if (sb !== sa) return sb - sa;
+          return a.localeCompare(b, 'uk');
+        });
+
+        container.innerHTML = '';
+
+        allCardNames.forEach((cardName) => {
+          const stat = m.cardStats[cardName] || {
+            card: cardName,
+            inflowUah: 0,
+            outflowUah: 0,
+            count: 0,
+          };
+          const totalVolume = stat.inflowUah + stat.outflowUah;
+          const limit = Number(appState.cardLimits[cardName] || 0);
+
+          const cardEl = document.createElement('div');
+          cardEl.className = 'bg-tg-card border border-tg-border rounded-2xl p-3.5 sm:p-4 space-y-2.5';
+
+          let limitBlockHtml = '';
+          if (limit > 0) {
+            // Track inflow + outflow against configured limit
+            const pct = Math.min(100, (totalVolume / limit) * 100);
+            const barColor =
+              pct >= 90 ? 'bg-rose-500' : pct >= 70 ? 'bg-amber-400' : 'bg-tg-accent';
+            limitBlockHtml = `
+              <div class="pt-2 border-t border-tg-border/70 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-tg-muted">Ліміт картки (${fmtNum(pct, 1)}%)</span>
+                  <span class="font-semibold tabular-nums text-tg-text">${fmtUah(totalVolume, 0)} / ${fmtUah(limit, 0)}</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-tg-bg overflow-hidden border border-tg-border/60">
+                  <div class="h-full ${barColor} transition-all duration-300" style="width: ${pct.toFixed(1)}%"></div>
+                </div>
+              </div>
+            `;
+          }
+
+          cardEl.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-tg-elevated border border-tg-border flex items-center justify-center text-xs font-bold text-tg-accent">
+                  ${escapeHtml(cardName.slice(0, 2).toUpperCase())}
+                </span>
+                <div>
+                  <div class="text-sm font-bold text-tg-text">${escapeHtml(cardName)}</div>
+                  <div class="text-[11px] text-tg-muted tabular-nums">${stat.count} угод за сьогодні</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-[11px] text-tg-muted">Загальний рух</div>
+                <div class="text-sm font-extrabold tabular-nums text-tg-text">${fmtUah(totalVolume, 2)}</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="bg-tg-bg/80 rounded-xl px-3 py-2 border border-tg-border/60">
+                <div class="text-[11px] text-tg-muted">Прихід (продаж)</div>
+                <div class="text-xs sm:text-sm font-bold tabular-nums text-emerald-400 mt-0.5">+${fmtUah(stat.inflowUah, 2)}</div>
+              </div>
+              <div class="bg-tg-bg/80 rounded-xl px-3 py-2 border border-tg-border/60">
+                <div class="text-[11px] text-tg-muted">Витрата (закуп)</div>
+                <div class="text-xs sm:text-sm font-bold tabular-nums text-rose-400 mt-0.5">-${fmtUah(stat.outflowUah, 2)}</div>
+              </div>
+            </div>
+            ${limitBlockHtml}
+          `;
+
+          container.appendChild(cardEl);
+        });
+      }
+
+      function renderHistorySection() {
+        const container = document.getElementById('tradesHistoryContainer');
+        container.innerHTML = '';
+
+        if (appState.trades.length === 0) {
+          container.innerHTML = `
+            <div class="bg-tg-card border border-tg-border rounded-2xl p-8 text-center">
+              <p class="text-sm font-semibold text-tg-muted">За сьогодні угод ще немає</p>
+              <p class="text-xs text-tg-muted/75 mt-1">Додайте перший закуп або продаж через форму вище чи швидкий рядок.</p>
+            </div>
+          `;
+          return;
+        }
+
+        // Newest first in UI list for quick inspection
+        const reversed = [...appState.trades].reverse();
+        reversed.forEach((t) => {
+          const isBuy = t.side === 'BUY';
+          const item = document.createElement('div');
+          item.className =
+            'bg-tg-card border border-tg-border rounded-2xl p-3 flex items-center justify-between gap-2.5 hover:border-tg-border/90 transition';
+
+          const feeBadge =
+            t.fee > 0
+              ? `<span class="text-[11px] text-amber-400 tabular-nums">• ком. ${fmtNum(t.fee, 2)} грн</span>`
+              : '';
+
+          item.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                isBuy
+                  ? 'bg-tg-buySoft text-emerald-400 border border-emerald-500/30'
+                  : 'bg-tg-sellSoft text-rose-400 border border-rose-500/30'
+              }">
+                ${isBuy ? 'ЗАКУП' : 'ПРОДАЖ'}
+              </span>
+
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-bold tabular-nums text-tg-text">${fmtUah(t.uah, 2)}</span>
+                  <span class="text-xs font-semibold tabular-nums text-tg-accent">(${fmtUsdt(t.usdt, 2)})</span>
+                </div>
+                <div class="text-[11px] text-tg-muted tabular-nums flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <span>${escapeHtml(t.time)}</span>
+                  <span>•</span>
+                  <span>курс ${fmtNum(t.rate, 2)}</span>
+                  <span>•</span>
+                  <span class="font-medium text-tg-text/90">${escapeHtml(t.card)}</span>
+                  ${feeBadge}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-delete-id="${escapeHtml(t.id)}"
+              title="Видалити угоду"
+              class="delete-trade-btn p-2 rounded-xl text-tg-muted hover:text-rose-400 hover:bg-tg-sellSoft transition shrink-0 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          `;
+
+          container.appendChild(item);
+        });
+
+        container.querySelectorAll('.delete-trade-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-delete-id');
+            deleteTradeById(id);
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderAll() {
+        const metrics = calculateMetrics(appState.trades);
+        renderHeader();
+        renderSideAndFormStyles();
+        renderDashboard(metrics);
+        renderCardsSection(metrics);
+        renderHistorySection();
+      }
+
+      // Settings modal & Export / Reset handlers
+      function openSettingsModal() {
+        const modal = document.getElementById('settingsModal');
+        const list = document.getElementById('limitsEditorList');
+        const allCards = Array.from(new Set([...DEFAULT_CARDS, ...appState.customCards]));
+
+        list.innerHTML = '';
+        allCards.forEach((card) => {
+          const currentLimit = Number(appState.cardLimits[card] || 0);
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-tg-bg border border-tg-border rounded-xl px-3 py-2';
+          row.innerHTML = `
+            <span class="text-xs sm:text-sm font-semibold text-tg-text truncate">${escapeHtml(card)}</span>
+            <input
+              type="text"
+              inputmode="numeric"
+              data-limit-card="${escapeHtml(card)}"
+              value="${currentLimit > 0 ? currentLimit : ''}"
+              placeholder="0"
+              class="limit-input w-32 px-2.5 py-1 text-right text-xs sm:text-sm font-bold bg-tg-card border border-tg-border focus:border-tg-accent rounded-lg text-tg-text focus:outline-none tabular-nums"
+            />
+          `;
+          list.appendChild(row);
+        });
+
+        document.getElementById('resetConfirmHint').classList.add('hidden');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeSettingsModal() {
+        const modal = document.getElementById('settingsModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function saveLimitsFromModal() {
+        const inputs = document.querySelectorAll('.limit-input');
+        inputs.forEach((inp) => {
+          const card = inp.getAttribute('data-limit-card');
+          const val = parseDecimal(inp.value);
+          appState.cardLimits[card] = Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+        });
+        saveState(appState);
+        renderAll();
+        closeSettingsModal();
+        showToast('Ліміти карток збережено', 'success');
+      }
+
+      function triggerDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportCsv() {
+        if (appState.trades.length === 0) {
+          showToast('Немає угод для експорту', 'error');
+          return;
+        }
+        const headers = ['Дата', 'Час', 'Тип', 'Сума_UAH', 'Сума_USDT', 'Курс', 'Картка', 'Комісія_UAH'];
+        const rows = appState.trades.map((t) => [
+          appState.date,
+          t.time,
+          t.side === 'BUY' ? 'Закуп' : 'Продаж',
+          t.uah.toFixed(2),
+          t.usdt.toFixed(4),
+          t.rate.toFixed(4),
+          `"${String(t.card).replace(/"/g, '""')}"`,
+          Number(t.fee || 0).toFixed(2),
+        ]);
+        const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map((r) => r.join(';'))].join('\n');
+        triggerDownload(csvContent, `p2p_trades_${appState.date}.csv`, 'text/csv;charset=utf-8;');
+        showToast('Експортовано у CSV', 'success');
+      }
+
+      function exportJson() {
+        const backup = {
+          exportedAt: new Date().toISOString(),
+          data: appState,
+        };
+        triggerDownload(
+          JSON.stringify(backup, null, 2),
+          `p2p_backup_${appState.date}.json`,
+          'application/json;charset=utf-8;'
+        );
+        showToast('Бекап JSON завантажено', 'success');
+      }
+
+      function handleResetDayClick() {
+        const hint = document.getElementById('resetConfirmHint');
+        if (!resetConfirmTimer) {
+          hint.classList.remove('hidden');
+          resetConfirmTimer = setTimeout(() => {
+            resetConfirmTimer = null;
+            hint.classList.add('hidden');
+          }, 5000);
+          return;
+        }
+
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = null;
+        hint.classList.add('hidden');
+        appState.trades = [];
+        saveState(appState);
+        renderAll();
+        closeSettingsModal();
+        showToast('Угоди за сьогодні скинуто');
+      }
+
+      // Bind Event Listeners
+      function bindEvents() {
+        // Side buttons
+        document.getElementById('btnSideBuy').addEventListener('click', () => {
+          currentSide = 'BUY';
+          renderSideAndFormStyles();
+        });
+        document.getElementById('btnSideSell').addEventListener('click', () => {
+          currentSide = 'SELL';
+          renderSideAndFormStyles();
+        });
+
+        // Currency switch
+        document.getElementById('btnToggleCurrency').addEventListener('click', () => {
+          const amtInput = document.getElementById('amountInput');
+          const rate = parseDecimal(document.getElementById('rateInput').value);
+          const currentAmt = parseDecimal(amtInput.value);
+
+          if (inputMode === 'UAH') {
+            inputMode = 'USDT';
+            if (Number.isFinite(currentAmt) && currentAmt > 0 && Number.isFinite(rate) && rate > 0) {
+              amtInput.value = (currentAmt / rate).toFixed(2);
+            }
+          } else {
+            inputMode = 'UAH';
+            if (Number.isFinite(currentAmt) && currentAmt > 0 && Number.isFinite(rate) && rate > 0) {
+              amtInput.value = (currentAmt * rate).toFixed(2);
+            }
+          }
+          renderSideAndFormStyles();
+        });
+
+        // Live preview on amount/rate typing
+        document.getElementById('amountInput').addEventListener('input', updateLiveCalcPreview);
+        document.getElementById('rateInput').addEventListener('input', updateLiveCalcPreview);
+
+        // Card select custom input toggle
+        document.getElementById('cardSelect').addEventListener('change', toggleCustomCardInput);
+
+        // Primary trade form submit
+        document.getElementById('tradeForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const amt = parseDecimal(document.getElementById('amountInput').value);
+          const rate = parseDecimal(document.getElementById('rateInput').value);
+          const feeRaw = document.getElementById('feeInput').value.trim();
+          const fee = feeRaw ? parseDecimal(feeRaw) : 0;
+
+          if (!Number.isFinite(amt) || amt <= 0) {
+            showToast('Введіть коректну суму більше 0', 'error');
+            return;
+          }
+          if (!Number.isFinite(rate) || rate <= 0) {
+            showToast('Введіть коректний курс більше 0', 'error');
+            return;
+          }
+          if (!Number.isFinite(fee) || fee < 0) {
+            showToast('Комісія не може бути від’ємною', 'error');
+            return;
+          }
+
+          const cardSelectVal = document.getElementById('cardSelect').value;
+          const cardName =
+            cardSelectVal === CUSTOM_OPTION_VALUE
+              ? document.getElementById('customCardInput').value
+              : cardSelectVal;
+
+          const uah = inputMode === 'UAH' ? amt : amt * rate;
+          const usdt = inputMode === 'USDT' ? amt : amt / rate;
+
+          addTrade({
+            side: currentSide,
+            uah,
+            usdt,
+            rate,
+            card: cardName,
+            fee,
+          });
+
+          document.getElementById('amountInput').value = '';
+          document.getElementById('feeInput').value = '';
+          updateLiveCalcPreview();
+        });
+
+        // Quick command bar
+        document.getElementById('quickCommandForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('quickCommandInput');
+          const parsed = parseQuickCommand(input.value);
+          if (!parsed) {
+            showToast('Формат: к 50000 41.20 приват або п 1000u 41.65 моно', 'error');
+            return;
+          }
+          addTrade(parsed);
+          input.value = '';
+        });
+
+        document.getElementById('btnFillExample').addEventListener('click', () => {
+          const input = document.getElementById('quickCommandInput');
+          input.value = currentSide === 'BUY' ? 'к 50000 41.20 приват' : 'п 50000 41.65 моно';
+          input.focus();
+        });
+
+        // Tabs
+        document.getElementById('tabOverview').addEventListener('click', () => {
+          activeTab = 'overview';
+          renderTabs();
+        });
+        document.getElementById('tabCards').addEventListener('click', () => {
+          activeTab = 'cards';
+          renderTabs();
+        });
+        document.getElementById('tabHistory').addEventListener('click', () => {
+          activeTab = 'history';
+          renderTabs();
+        });
+
+        // Undo buttons
+        document.getElementById('btnUndoTop').addEventListener('click', undoLastTrade);
+        document.getElementById('btnUndoHistory').addEventListener('click', undoLastTrade);
+
+        // Settings modal
+        document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
+        document.getElementById('btnEditLimits').addEventListener('click', openSettingsModal);
+        document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
+        document.getElementById('btnSaveLimits').addEventListener('click', saveLimitsFromModal);
+        document.getElementById('btnExportCsv').addEventListener('click', exportCsv);
+        document.getElementById('btnExportJson').addEventListener('click', exportJson);
+        document.getElementById('btnResetDay').addEventListener('click', handleResetDayClick);
+
+        // Close modal on backdrop click
+        document.getElementById('settingsModal').addEventListener('click', (e) => {
+          if (e.target.id === 'settingsModal') closeSettingsModal();
+        });
+      }
+
+      // Initialize app
+      window.addEventListener('DOMContentLoaded', () => {
+        initTelegramEnvironment();
+        populateCardSelect();
+        bindEvents();
+        renderTabs();
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
